@@ -2,59 +2,926 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+    <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <title>Document</title>
+    <title>Painel Administrativo - Chatbot IFRS</title>
+    <!-- Font Awesome 6 Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <input type="text" id="pergunta" placeholder="Digite sua pergunta...">
-    <button type="button" onclick="fazerPergunta()" >Enviar</button>
-    <br>
-    <input type="file" id="arquivo">
-    <button type="button" onclick="enviarArquivo()" >Enviar</button>
-    <br>
-    <input type="text" id="toDelete" placeholder="Digite o seu arquivo para deletar...">
-    <button type="button" onclick="deletarArquivo()">Apagar</button>
+
+    <!-- Container de Mensagens Toast -->
+    <div id="toast-container"></div>
+
+    <!-- TELA DE LOGIN -->
+    <div id="login-container" class="login-wrapper">
+        <div class="login-card">
+            <div class="login-header">
+                <div class="login-logo">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <h2>Chatbot IFRS</h2>
+                <p>Painel Administrativo para Gerenciamento de Editais e Simulador da IA.</p>
+            </div>
+
+            <div id="login-error" class="login-error">
+                <i class="fa-solid fa-circle-exclamation"></i>
+                <span id="login-error-text">Credenciais incorretas.</span>
+            </div>
+
+            <form id="login-form" onsubmit="realizarLogin(event)">
+                <div class="form-group">
+                    <label for="username">Usuário</label>
+                    <input type="text" id="username" value="admin" required placeholder="Digite seu usuário">
+                </div>
+                <div class="form-group">
+                    <label for="password">Senha</label>
+                    <input type="password" id="password" required placeholder="Digite sua senha">
+                </div>
+                <button type="submit" class="btn-login" id="btn-login">
+                    <i class="fa-solid fa-right-to-bracket"></i> Entrar no Painel
+                </button>
+                <div class="login-hint" style="display: none;">
+                    Usuário padrão: <strong>admin</strong> | Senha padrão: <strong>admin123</strong>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- APLICAÇÃO PRINCIPAL (ADMIN PORTAL) -->
+    <div id="app-container">
+        <!-- Top Navbar -->
+        <header class="top-navbar">
+            <div class="brand-box">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <div class="brand-text">
+                    <h1>Chatbot IFRS</h1>
+                    <span>Painel do Administrador</span>
+                </div>
+            </div>
+
+            <div class="top-user-area">
+                <div class="user-badge">
+                    <i class="fa-solid fa-user-shield"></i>
+                    <span id="user-display">admin</span>
+                </div>
+                <button class="btn-logout" onclick="realizarLogout()" title="Encerrar sessão">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Sair
+                </button>
+            </div>
+        </header>
+
+        <!-- Menu de Navegação / Tabs -->
+        <nav class="menu-nav-bar">
+            <div class="nav-item active" id="tab-nav-adicionar" onclick="trocarAba('adicionar')">
+                <i class="fa-solid fa-file-circle-plus"></i>
+                <span>Adicionar Edital / Documento</span>
+            </div>
+            <div class="nav-item" id="tab-nav-gerenciar" onclick="trocarAba('gerenciar')">
+                <i class="fa-solid fa-folder-open"></i>
+                <span>Apagar / Gerenciar Arquivos</span>
+                <span class="nav-badge" id="badge-total-arquivos">0</span>
+            </div>
+            <div class="nav-item" id="tab-nav-chat" onclick="trocarAba('chat')">
+                <i class="fa-solid fa-comments"></i>
+                <span>Simulador de Chat</span>
+            </div>
+        </nav>
+
+        <!-- Conteúdo Principal -->
+        <main class="main-content">
+
+            <!-- ================= PAINEL 1: ADICIONAR EDITAL / DOCUMENTO ================= -->
+            <section id="panel-adicionar" class="tab-panel active">
+                <div class="section-header">
+                    <div class="section-title-box">
+                        <h2><i class="fa-solid fa-file-circle-plus" style="color: var(--primary);"></i> Adicionar Novo Edital ou Documento</h2>
+                        <p>Faça o envio de arquivos PDF para treinar a base de conhecimento do assistente virtual.</p>
+                    </div>
+                </div>
+
+                <div class="upload-card-container">
+                    <div class="upload-card">
+                        <!-- Dropzone de Arquivo -->
+                        <div class="dropzone" id="dropzone" onclick="document.getElementById('arquivo-input').click()">
+                            <input type="file" id="arquivo-input" accept=".pdf" style="display: none;" onchange="selecionarArquivo(event)">
+                            <div class="dropzone-icon">
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
+                            </div>
+                            <h3>Arraste o arquivo PDF aqui ou clique para selecionar</h3>
+                            <p>Envie editais, manuais do candidato ou regulamentos em PDF</p>
+                            <span class="dropzone-formats">Formato: PDF (processamento em chunks vetoriais)</span>
+                        </div>
+
+                        <!-- Card de Arquivo Selecionado -->
+                        <div class="file-preview" id="file-preview">
+                            <div class="file-info">
+                                <i class="fa-solid fa-file-pdf file-icon"></i>
+                                <div class="file-details">
+                                    <h4 id="preview-filename">edital.pdf</h4>
+                                    <span id="preview-filesize">0 KB</span>
+                                </div>
+                            </div>
+                            <button class="btn-remove-file" onclick="limparSelecaoArquivo()" title="Remover seleção">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+
+                        <!-- Botão de Ação -->
+                        <div class="upload-actions">
+                            <button class="btn-primary" id="btn-treinar" onclick="enviarArquivo()" disabled>
+                                <i class="fa-solid fa-bolt"></i> Processar e Treinar Documento
+                            </button>
+                        </div>
+
+                        <!-- Explicação de Como Funciona -->
+                        <div class="info-box">
+                            <h4><i class="fa-solid fa-circle-info"></i> Como funciona a indexação?</h4>
+                            <ul>
+                                <li>O arquivo PDF é lido página a página e seu texto é extraído.</li>
+                                <li>O conteúdo é dividido em blocos semânticos (chunks) com sobreposição para preservar contexto.</li>
+                                <li>Os chunks são vetorizados via modelo de embeddings e indexados no <strong>Qdrant</strong>.</li>
+                                <li>Após o treinamento, o simulador de chat responderá dúvidas baseando-se nas informações desse documento.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= PAINEL 2: GERENCIAR / APAGAR ARQUIVOS ================= -->
+            <section id="panel-gerenciar" class="tab-panel">
+                <div class="section-header">
+                    <div class="section-title-box">
+                        <h2><i class="fa-solid fa-folder-open" style="color: var(--primary);"></i> Arquivos Salvos na Base de Conhecimento</h2>
+                        <p>Consulte todos os arquivos salvos no servidor com suas informações e apague documentos desatualizados.</p>
+                    </div>
+                    <div>
+                        <button class="btn-primary" onclick="trocarAba('adicionar')">
+                            <i class="fa-solid fa-plus"></i> Adicionar Outro Arquivo
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Estatísticas Rápidas -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon green">
+                            <i class="fa-solid fa-file-lines"></i>
+                        </div>
+                        <div class="stat-content">
+                            <h3 id="stat-total-arquivos">0</h3>
+                            <p>Documentos Salvos</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon blue">
+                            <i class="fa-solid fa-hard-drive"></i>
+                        </div>
+                        <div class="stat-content">
+                            <h3 id="stat-total-tamanho">0 MB</h3>
+                            <p>Espaço Utilizado</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon purple">
+                            <i class="fa-solid fa-brain"></i>
+                        </div>
+                        <div class="stat-content">
+                            <h3 id="stat-status-ia">Ativo</h3>
+                            <p>Base Qdrant Indexada</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Barra de Busca e Filtro -->
+                <div class="filter-bar">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="search-input" placeholder="Buscar por nome do arquivo..." oninput="filtrarArquivos()">
+                    </div>
+                    <div class="filter-actions">
+                        <span style="font-size: 13px; color: var(--text-muted);" id="filter-count-label">Carregando arquivos...</span>
+                        <button class="btn-secondary" onclick="carregarListaArquivos(true)" title="Recarregar lista">
+                            <i class="fa-solid fa-rotate" id="refresh-icon"></i> Atualizar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tabela de Arquivos -->
+                <div class="table-responsive">
+                    <table class="files-table" id="files-table">
+                        <thead>
+                            <tr>
+                                <th>Nome do Documento</th>
+                                <th>Formato</th>
+                                <th>Tamanho</th>
+                                <th>Páginas</th>
+                                <th>Data de Modificação</th>
+                                <th style="text-align: right;">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="files-tbody">
+                            <!-- Inserido dinamicamente via JavaScript -->
+                        </tbody>
+                    </table>
+
+                    <!-- Estado Vazio -->
+                    <div id="empty-state" class="empty-state" style="display: none;">
+                        <div class="empty-icon">
+                            <i class="fa-regular fa-folder-open"></i>
+                        </div>
+                        <h3>Nenhum arquivo encontrado</h3>
+                        <p>Você ainda não enviou nenhum edital ou a busca não encontrou resultados.</p>
+                        <button class="btn-primary" onclick="trocarAba('adicionar')">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> Adicionar Primeiro Edital
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= PAINEL 3: SIMULADOR DE CHAT ================= -->
+            <section id="panel-chat" class="tab-panel">
+                <div class="section-header">
+                    <div class="section-title-box">
+                        <h2><i class="fa-solid fa-comments" style="color: var(--primary);"></i> Simulador de Atendimento ao Candidato</h2>
+                        <p>Teste as respostas do chatbot com base nos editais indexados.</p>
+                    </div>
+                </div>
+
+                <div class="chat-simulator-container">
+                    <!-- Barra de Configuração da Sessão -->
+                    <div class="chat-session-bar">
+                        <div class="phone-input-group">
+                            <label for="telefone"><i class="fa-solid fa-phone"></i> Telefone / Sessão:</label>
+                            <input type="text" id="telefone" value="123" placeholder="Telefone do usuário" onchange="pegarHistorico()">
+                            <button class="btn-secondary" onclick="pegarHistorico()" title="Buscar histórico deste telefone">
+                                <i class="fa-solid fa-clock-rotate-left"></i> Histórico
+                            </button>
+                        </div>
+                        <div>
+                            <button class="btn-secondary" onclick="limparChatTela()" title="Limpar conversa da tela">
+                                <i class="fa-solid fa-broom"></i> Limpar Tela
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Cabeçalho do Chat -->
+                    <div class="chat-header-bar">
+                        <div class="chat-bot-avatar">
+                            <i class="fa-solid fa-robot"></i>
+                        </div>
+                        <div class="chat-bot-info">
+                            <h3>Assistente IFRS</h3>
+                            <p>Online • RAG Ativo</p>
+                        </div>
+                    </div>
+
+                    <!-- Mensagens -->
+                    <div class="chat-messages-area" id="chat-box">
+                        <div class="chat-bubble bot">
+                            Olá! Sou o assistente virtual do IFRS. Faça uma pergunta sobre o processo seletivo, cotas, prazos ou cursos disponíveis nos editais cadastrados.
+                        </div>
+                    </div>
+
+                    <!-- Input de Pergunta -->
+                    <div class="chat-input-bar">
+                        <input type="text" id="pergunta" placeholder="Digite sua pergunta sobre o edital..." onkeypress="handleKeyPress(event)" autocomplete="off">
+                        <button class="btn-send" onclick="fazerPergunta()" title="Enviar mensagem">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- MODAL DE CONFIRMAÇÃO DE EXCLUSÃO -->
+    <div class="modal-overlay" id="delete-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-icon-danger">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <h3>Confirmar Exclusão de Arquivo</h3>
+                </div>
+            </div>
+            <div class="modal-body">
+                <p>Você tem certeza que deseja apagar o seguinte documento da base de dados?</p>
+                <div class="modal-target-file">
+                    <i class="fa-solid fa-file-pdf" style="color: var(--danger);"></i>
+                    <span id="modal-filename-display">nome-do-arquivo.pdf</span>
+                </div>
+                <p style="font-size: 12px; color: var(--danger);">
+                    <i class="fa-solid fa-circle-exclamation"></i> Esta ação removerá o arquivo físico do servidor e todos os vetores indexados no banco Qdrant. Essa ação não pode ser desfeita.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="fecharModalExclusao()">Cancelar</button>
+                <button class="btn-primary" id="btn-confirm-delete" style="background: var(--danger);" onclick="executarExclusao()">
+                    <i class="fa-solid fa-trash-can"></i> Sim, Apagar Arquivo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT PRINCIPAL -->
     <script>
-        async function fazerPergunta()
-        {
-            const pergunta = {"pergunta": document.getElementById('pergunta').value}
-            const response = await fetch('http://localhost:6060/query', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(pergunta)
+        const API_URL = 'http://localhost:6060';
+        let listaArquivosGlobal = [];
+        let arquivoParaExcluir = null;
+
+        // ================= GERENCIAMENTO DE TOKEN JWT =================
+        function getAuthToken() {
+            return localStorage.getItem('jwt_admin_token');
+        }
+
+        function setAuthToken(token) {
+            localStorage.setItem('jwt_admin_token', token);
+        }
+
+        function removeAuthToken() {
+            localStorage.removeItem('jwt_admin_token');
+        }
+
+        // ================= NOTIFICAÇÕES TOAST =================
+        function mostrarToast(mensagem, tipo = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${tipo}`;
+
+            let icone = 'fa-solid fa-circle-info';
+            if (tipo === 'success') icone = 'fa-solid fa-circle-check';
+            if (tipo === 'error') icone = 'fa-solid fa-circle-xmark';
+
+            toast.innerHTML = `
+                <i class="${icone}"></i>
+                <div class="toast-msg">${mensagem}</div>
+            `;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.animation = 'fadeOut 0.3s ease forwards';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // ================= AUTENTICAÇÃO =================
+        function mostrarLogin(mensagemErro) {
+            document.getElementById('app-container').style.display = 'none';
+            document.getElementById('login-container').style.display = 'flex';
+
+            const errorDiv = document.getElementById('login-error');
+            const errorText = document.getElementById('login-error-text');
+            if (mensagemErro) {
+                errorText.textContent = mensagemErro;
+                errorDiv.style.display = 'flex';
+            } else {
+                errorDiv.style.display = 'none';
+            }
+        }
+
+        function mostrarApp(username) {
+            document.getElementById('login-container').style.display = 'none';
+            document.getElementById('app-container').style.display = 'flex';
+            if (username) {
+                document.getElementById('user-display').textContent = username;
+            }
+            // Carrega a lista de arquivos salvos logo após logar
+            carregarListaArquivos();
+        }
+
+        async function verificarAutenticacao() {
+            const token = getAuthToken();
+            if (!token) {
+                mostrarLogin();
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/auth/verify`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    const username = data.user ? data.user.username : 'admin';
+                    mostrarApp(username);
+                } else {
+                    removeAuthToken();
+                    mostrarLogin('Sessão expirada. Faça login novamente.');
+                }
+            } catch (error) {
+                console.warn('Erro ao conectar com a API:', error);
+                mostrarLogin('Não foi possível conectar à API (' + API_URL + '). Verifique se os serviços Docker estão em execução.');
+            }
+        }
+
+        async function realizarLogin(event) {
+            if (event) event.preventDefault();
+
+            const usernameInput = document.getElementById('username');
+            const passwordInput = document.getElementById('password');
+            const errorDiv = document.getElementById('login-error');
+            const errorText = document.getElementById('login-error-text');
+            const btnLogin = document.getElementById('btn-login');
+
+            const username = usernameInput.value.trim();
+            const password = passwordInput.value;
+
+            if (!username || !password) {
+                errorText.textContent = 'Preencha usuário e senha.';
+                errorDiv.style.display = 'flex';
+                return;
+            }
+
+            errorDiv.style.display = 'none';
+            btnLogin.disabled = true;
+            btnLogin.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Autenticando...';
+
+            try {
+                const response = await fetch(`${API_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    setAuthToken(data.access_token);
+                    passwordInput.value = '';
+                    mostrarApp(username);
+                    mostrarToast(`Bem-vindo, ${username}!`, 'success');
+                } else {
+                    const err = await response.json().catch(() => ({}));
+                    errorText.textContent = err.detail || 'Usuário ou senha inválidos.';
+                    errorDiv.style.display = 'flex';
+                }
+            } catch (error) {
+                errorText.textContent = 'Erro ao conectar ao servidor em ' + API_URL;
+                errorDiv.style.display = 'flex';
+            } finally {
+                btnLogin.disabled = false;
+                btnLogin.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Entrar no Painel';
+            }
+        }
+
+        function realizarLogout() {
+            removeAuthToken();
+            mostrarLogin();
+            mostrarToast('Sessão encerrada com sucesso.', 'info');
+        }
+
+        // ================= NAVEGAÇÃO DE ABAS =================
+        function trocarAba(aba) {
+            // Remove active de todas as abas
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-panel').forEach(el => el.classList.remove('active'));
+
+            // Ativa a aba clicada
+            const navBtn = document.getElementById(`tab-nav-${aba}`);
+            const panel = document.getElementById(`panel-${aba}`);
+
+            if (navBtn && panel) {
+                navBtn.classList.add('active');
+                panel.classList.add('active');
+            }
+
+            if (aba === 'gerenciar') {
+                carregarListaArquivos();
+            } else if (aba === 'chat') {
+                pegarHistorico();
+            }
+        }
+
+        // ================= UPLOAD E TREINAMENTO =================
+        // Configuração Drag and Drop
+        const dropzone = document.getElementById('dropzone');
+        if (dropzone) {
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropzone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzone.classList.add('dragover');
+                }, false);
             });
-            const resposta = await response.json();
-            alert(resposta.resposta);
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzone.classList.remove('dragover');
+                }, false);
+            });
+            dropzone.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                if (files.length > 0) {
+                    processarArquivoSelecionado(files[0]);
+                }
+            });
         }
-        async function enviarArquivo(){
-            const formData = new FormData()
-            const arquivo = document.getElementById('arquivo').files[0]
-            formData.append('arquivo', arquivo)
-            const response = await fetch('http://localhost:6060/rag/treinar', {
-                method: 'POST',
-                body: formData
-            })
-            const resposta = await response.json()
-            alert(resposta)
 
+        function selecionarArquivo(event) {
+            const file = event.target.files[0];
+            if (file) {
+                processarArquivoSelecionado(file);
+            }
         }
 
-        async function deletarArquivo() {
-            const arquivo = {'nome_arquivo': document.getElementById('toDelete').value}
-            const response = await fetch('http://localhost:6060/rag/deletar', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(arquivo)
-            })
-            const resposta = await response.json()
-            alert(resposta)
+        function processarArquivoSelecionado(file) {
+            if (!file.name.toLowerCase().endsWith('.pdf')) {
+                mostrarToast('Por favor, selecione exclusivamente arquivos em formato PDF.', 'error');
+                limparSelecaoArquivo();
+                return;
+            }
+
+            document.getElementById('preview-filename').textContent = file.name;
+            document.getElementById('preview-filesize').textContent = formatarBytes(file.size);
+            document.getElementById('file-preview').style.display = 'flex';
+            document.getElementById('btn-treinar').disabled = false;
         }
+
+        function limparSelecaoArquivo() {
+            const input = document.getElementById('arquivo-input');
+            if (input) input.value = '';
+            document.getElementById('file-preview').style.display = 'none';
+            document.getElementById('btn-treinar').disabled = true;
+        }
+
+        function formatarBytes(bytes) {
+            if (!bytes || bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        async function enviarArquivo() {
+            const token = getAuthToken();
+            if (!token) {
+                mostrarToast('Sua sessão expirou. Faça login novamente.', 'error');
+                realizarLogout();
+                return;
+            }
+
+            const input = document.getElementById('arquivo-input');
+            if (!input.files || input.files.length === 0) {
+                mostrarToast('Selecione um arquivo PDF primeiro.', 'error');
+                return;
+            }
+
+            const arquivo = input.files[0];
+            const formData = new FormData();
+            formData.append('arquivo', arquivo);
+
+            const btnTreinar = document.getElementById('btn-treinar');
+            btnTreinar.disabled = true;
+            btnTreinar.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Indexando na IA... Aguarde';
+
+            try {
+                const response = await fetch(`${API_URL}/rag/treinar`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: formData
+                });
+
+                if (response.status === 401) {
+                    mostrarToast('Sessão expirada. Autentique-se novamente.', 'error');
+                    realizarLogout();
+                    return;
+                }
+
+                const data = await response.json();
+
+                if (response.ok && (!data.status || data.status === 'sucesso' || typeof data === 'string')) {
+                    const msg = data.mensagem || (typeof data === 'string' ? data : 'Arquivo treinado e indexado com sucesso!');
+                    mostrarToast(msg, 'success');
+                    limparSelecaoArquivo();
+                    // Atualiza a contagem e arquivos
+                    carregarListaArquivos();
+                } else {
+                    mostrarToast('Erro no treinamento: ' + (data.Erro || data.mensagem || 'Falha ao processar arquivo'), 'error');
+                }
+            } catch (error) {
+                mostrarToast('Erro ao comunicar com o servidor: ' + error.message, 'error');
+            } finally {
+                btnTreinar.disabled = false;
+                btnTreinar.innerHTML = '<i class="fa-solid fa-bolt"></i> Processar e Treinar Documento';
+            }
+        }
+
+        // ================= LISTAGEM E EXCLUSÃO DE ARQUIVOS =================
+        async function carregarListaArquivos(notificar = false) {
+            const token = getAuthToken();
+            if (!token) return;
+
+            const refreshIcon = document.getElementById('refresh-icon');
+            if (refreshIcon) refreshIcon.classList.add('fa-spin');
+
+            try {
+                const response = await fetch(`${API_URL}/rag/arquivos`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (response.status === 401) {
+                    realizarLogout();
+                    return;
+                }
+
+                const data = await response.json();
+                listaArquivosGlobal = data.arquivos || [];
+
+                atualizarEstatisticas(listaArquivosGlobal);
+                renderizarTabelaArquivos(listaArquivosGlobal);
+
+                if (notificar) {
+                    mostrarToast('Lista de arquivos atualizada.', 'info');
+                }
+            } catch (error) {
+                console.error('Erro ao listar arquivos:', error);
+                mostrarToast('Erro ao carregar lista de arquivos salvos.', 'error');
+            } finally {
+                if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+            }
+        }
+
+        function atualizarEstatisticas(arquivos) {
+            const total = arquivos.length;
+            document.getElementById('badge-total-arquivos').textContent = total;
+            document.getElementById('stat-total-arquivos').textContent = total;
+
+            let bytesTotal = 0;
+            arquivos.forEach(arq => {
+                bytesTotal += (arq.tamanho_bytes || 0);
+            });
+            document.getElementById('stat-total-tamanho').textContent = formatarBytes(bytesTotal);
+        }
+
+        function renderizarTabelaArquivos(arquivos) {
+            const tbody = document.getElementById('files-tbody');
+            const emptyState = document.getElementById('empty-state');
+            const table = document.getElementById('files-table');
+            const countLabel = document.getElementById('filter-count-label');
+
+            tbody.innerHTML = '';
+            countLabel.textContent = `Exibindo ${arquivos.length} documento${arquivos.length !== 1 ? 's' : ''}`;
+
+            if (arquivos.length === 0) {
+                table.style.display = 'none';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            table.style.display = 'table';
+            emptyState.style.display = 'none';
+
+            arquivos.forEach(arq => {
+                const tr = document.createElement('tr');
+                const paginasInfo = arq.paginas ? `${arq.paginas} páginas` : '<span style="color:#94a3b8;">-</span>';
+
+                tr.innerHTML = `
+                    <td>
+                        <div class="file-name-cell">
+                            <i class="fa-solid fa-file-pdf file-type-icon"></i>
+                            <div class="file-name-text" title="${arq.nome}">${arq.nome}</div>
+                        </div>
+                    </td>
+                    <td><span class="tag-badge">${arq.tipo || 'PDF'}</span></td>
+                    <td><strong>${arq.tamanho_formatado || formatarBytes(arq.tamanho_bytes)}</strong></td>
+                    <td>${paginasInfo}</td>
+                    <td><span style="color: var(--text-muted); font-size: 12px;">${arq.data_modificacao || '-'}</span></td>
+                    <td style="text-align: right;">
+                        <button class="btn-delete" onclick="abrirModalExclusao('${arq.nome.replace(/'/g, "\\'")}')" title="Apagar arquivo do servidor e da IA">
+                            <i class="fa-solid fa-trash-can"></i> Apagar
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function filtrarArquivos() {
+            const termo = document.getElementById('search-input').value.toLowerCase().trim();
+            if (!termo) {
+                renderizarTabelaArquivos(listaArquivosGlobal);
+                return;
+            }
+
+            const filtrados = listaArquivosGlobal.filter(arq => 
+                arq.nome.toLowerCase().includes(termo)
+            );
+            renderizarTabelaArquivos(filtrados);
+        }
+
+        // Modal de Exclusão
+        function abrirModalExclusao(nomeArquivo) {
+            arquivoParaExcluir = nomeArquivo;
+            document.getElementById('modal-filename-display').textContent = nomeArquivo;
+            document.getElementById('delete-modal').style.display = 'flex';
+        }
+
+        function fecharModalExclusao() {
+            arquivoParaExcluir = null;
+            document.getElementById('delete-modal').style.display = 'none';
+            const btn = document.getElementById('btn-confirm-delete');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-trash-can"></i> Sim, Apagar Arquivo';
+        }
+
+        async function executarExclusao() {
+            if (!arquivoParaExcluir) return;
+
+            const token = getAuthToken();
+            if (!token) {
+                mostrarToast('Sessão expirada. Autentique-se novamente.', 'error');
+                realizarLogout();
+                return;
+            }
+
+            const btn = document.getElementById('btn-confirm-delete');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Apagando...';
+
+            try {
+                const response = await fetch(`${API_URL}/rag/deletar`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ nome_arquivo: arquivoParaExcluir })
+                });
+
+                if (response.status === 401) {
+                    mostrarToast('Sessão expirada.', 'error');
+                    realizarLogout();
+                    return;
+                }
+
+                const data = await response.json();
+                fecharModalExclusao();
+
+                if (response.ok && (!data.status || data.status === 'sucesso' || typeof data === 'string')) {
+                    mostrarToast(`Arquivo "${arquivoParaExcluir}" foi excluído com sucesso!`, 'success');
+                    carregarListaArquivos();
+                } else {
+                    mostrarToast('Erro ao excluir: ' + (data.Erro || data.mensagem || 'Falha na exclusão'), 'error');
+                }
+            } catch (error) {
+                mostrarToast('Erro ao conectar ao servidor: ' + error.message, 'error');
+                fecharModalExclusao();
+            }
+        }
+
+        // ================= SIMULADOR DE CHAT =================
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                fazerPergunta();
+            }
+        }
+
+        function limparChatTela() {
+            const chatBox = document.getElementById('chat-box');
+            chatBox.innerHTML = `
+                <div class="chat-bubble bot">
+                    Tela limpa! Digite sua pergunta abaixo para simular uma conversa com o chatbot.
+                </div>
+            `;
+        }
+
+        async function fazerPergunta() {
+            const perguntaInput = document.getElementById('pergunta');
+            const perguntaTexto = perguntaInput.value.trim();
+            const telInput = document.getElementById('telefone').value.trim();
+
+            if (!perguntaTexto) return;
+            if (!telInput) {
+                mostrarToast('Informe um número de telefone para identificar a sessão de chat.', 'error');
+                document.getElementById('telefone').focus();
+                return;
+            }
+
+            const chatBox = document.getElementById('chat-box');
+
+            // Mensagem do usuário
+            const userMsgDiv = document.createElement('div');
+            userMsgDiv.className = 'chat-bubble user';
+            userMsgDiv.textContent = perguntaTexto;
+            chatBox.appendChild(userMsgDiv);
+
+            // Indicador de carregamento / digitando
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'chat-bubble loading';
+            loadingDiv.id = 'chat-loading-indicator';
+            loadingDiv.innerHTML = `
+                <span>Buscando informações no edital</span>
+                <div class="typing-dots">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                </div>
+            `;
+            chatBox.appendChild(loadingDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            perguntaInput.value = '';
+
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                const token = getAuthToken();
+                if (token) headers['Authorization'] = `Bearer ${token}`;
+
+                const response = await fetch(`${API_URL}/chat/query`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({
+                        pergunta: perguntaTexto,
+                        tel: telInput
+                    })
+                });
+
+                // Remove loading
+                loadingDiv.remove();
+
+                if (!response.ok) {
+                    throw new Error('Falha na resposta do servidor (HTTP ' + response.status + ')');
+                }
+
+                const data = await response.json();
+                const botMsgDiv = document.createElement('div');
+                botMsgDiv.className = 'chat-bubble bot';
+                botMsgDiv.textContent = data.resposta || 'Não foi possível obter uma resposta.';
+                chatBox.appendChild(botMsgDiv);
+                chatBox.scrollTop = chatBox.scrollHeight;
+
+            } catch (error) {
+                loadingDiv.remove();
+                console.error("Erro ao fazer pergunta:", error);
+                const botMsgDiv = document.createElement('div');
+                botMsgDiv.className = 'chat-bubble bot';
+                botMsgDiv.style.color = 'var(--danger)';
+                botMsgDiv.textContent = 'Erro ao consultar o assistente: ' + error.message;
+                chatBox.appendChild(botMsgDiv);
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }
+        }
+
+        async function pegarHistorico() {
+            const tel = document.getElementById('telefone').value.trim();
+            if (!tel || tel.length < 3) return;
+
+            try {
+                const headers = {};
+                const token = getAuthToken();
+                if (token) headers['Authorization'] = `Bearer ${token}`;
+
+                const response = await fetch(`${API_URL}/chat/historico/${encodeURIComponent(tel)}`, {
+                    headers: headers
+                });
+
+                if (!response.ok) return;
+
+                const historico = await response.json();
+                const chatBox = document.getElementById('chat-box');
+                chatBox.innerHTML = '';
+
+                if (historico.length === 0) {
+                    chatBox.innerHTML = `
+                        <div class="chat-bubble bot">
+                            Nenhum histórico encontrado para o telefone <strong>${tel}</strong>. Envie uma nova pergunta abaixo para iniciar a conversa!
+                        </div>
+                    `;
+                    return;
+                }
+
+                historico.forEach(msg => {
+                    const userDiv = document.createElement('div');
+                    userDiv.className = 'chat-bubble user';
+                    userDiv.textContent = msg.question;
+                    chatBox.appendChild(userDiv);
+
+                    const botDiv = document.createElement('div');
+                    botDiv.className = 'chat-bubble bot';
+                    botDiv.textContent = msg.answer;
+                    chatBox.appendChild(botDiv);
+                });
+
+                chatBox.scrollTop = chatBox.scrollHeight;
+
+            } catch (error) {
+                console.error("Erro ao carregar histórico:", error);
+            }
+        }
+
+        window.onload = verificarAutenticacao;
     </script>
 </body>
+</html>
 </html>
